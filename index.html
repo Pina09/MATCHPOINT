@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nitto ATP Finals 2025 - Gioco</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Montserrat', sans-serif;
+    margin: 0;
+    background: linear-gradient(to bottom, #001f3f, #003366);
+    color: white;
+    overflow: hidden;
+  }
+
+  h1 {
+    color: #00b4ff;
+    text-shadow: 0 0 10px #00b4ff;
+  }
+
+  button {
+    background: #00b4ff;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    border-radius: 8px;
+    margin: 10px;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  button:hover { background: #008ed6; transform: scale(1.05); }
+
+  /* MENU */
+  .menu, .game, .pause-menu, .bracket {
+    display: none;
+  }
+
+  .menu.active, .game.active, .pause-menu.active, .bracket.active {
+    display: flex;
+  }
+
+  .menu {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+  }
+
+  /* CAMPO */
+  #court {
+    position: relative;
+    width: 800px;
+    height: 400px;
+    margin: 40px auto;
+    background: #0066cc;
+    border: 4px solid white;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .player {
+    position: absolute;
+    width: 60px;
+    height: 20px;
+    background: #ff3333;
+    border-radius: 10px;
+  }
+
+  #player2 { background: #33ff66; }
+
+  .ball {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: yellow;
+    border-radius: 50%;
+  }
+
+  /* TABELLONE */
+  .bracket {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0,0,40,0.9);
+  }
+
+  .round {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .match {
+    background: rgba(255,255,255,0.1);
+    border: 2px solid #00b4ff;
+    border-radius: 10px;
+    margin: 10px;
+    padding: 10px 20px;
+    text-align: center;
+    width: 240px;
+  }
+
+  .scoreboard {
+    text-align: center;
+    font-size: 1.2em;
+  }
+
+  .pause-menu {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,50,0.85);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .topbar {
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="menu active" id="mainMenu">
+  <h1>NITTO ATP FINALS 2025 🎾</h1>
+  <button onclick="startGame('training')">Allenamento</button>
+  <button onclick="startGame('singles')">Singolari</button>
+  <button onclick="startGame('doubles')">Doppi</button>
+  <button onclick="startGame('online')">Modalità Online</button>
+</div>
+
+<div class="game" id="gameArea">
+  <div class="topbar">
+    <div class="scoreboard" id="scoreboard">Game: 0 - 0 | Set: 0 - 0</div>
+    <button onclick="showBracket()">📊 Tabellone</button>
+    <button onclick="pauseGame()">⏸️ Pausa</button>
+  </div>
+  <div id="court">
+    <div class="player" id="player1" style="bottom:10px; left:370px;"></div>
+    <div class="player" id="player2" style="top:10px; left:370px;"></div>
+    <div class="ball" id="ball"></div>
+  </div>
+</div>
+
+<div class="pause-menu" id="pauseMenu">
+  <h2>Menu Pausa</h2>
+  <button onclick="simulateMatch()">Simula partita</button>
+  <button onclick="motivate()">Richiesta di andare in bagno / fisioterapista</button>
+  <button onclick="retire()">Ritirarsi</button>
+  <button onclick="resumeGame()">Riprendi</button>
+</div>
+
+<div class="bracket" id="bracketView">
+  <h2>Tabellone ATP Finals 2025</h2>
+  <div id="bracketContent"></div>
+  <button onclick="closeBracket()">Torna alla partita</button>
+</div>
+
+<audio id="hitSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_b7f7b46b91.mp3?filename=tennis-hit-1.mp3"></audio>
+
+<script>
+  const players = ["Alcaraz", "Sinner", "Zverev", "Fritz", "Shelton", "de Minaur", "Auger-Aliassime", "Musetti"];
+  let gameActive = false, paused = false;
+  let player1 = document.getElementById('player1');
+  let player2 = document.getElementById('player2');
+  let ball = document.getElementById('ball');
+  let hitSound = document.getElementById('hitSound');
+  let score = { p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0 };
+  let p1 = { x: 370, y: 370, speed: 8 };
+  let p2 = { x: 370, y: 10, speed: 6 };
+  let ballObj = { x: 395, y: 200, dx: 4, dy: -4, speed: 4 };
+  let keys = {};
+
+  const bracketWins = {};
+
+  document.addEventListener('keydown', e => keys[e.key] = true);
+  document.addEventListener('keyup', e => keys[e.key] = false);
+
+  function startGame(mode) {
+    document.getElementById('mainMenu').classList.remove('active');
+    document.getElementById('gameArea').classList.add('active');
+    resetMatch();
+    showBracket();
+    closeBracket();
+    gameActive = true;
+    loop();
+  }
+
+  function resetMatch() {
+    score = { p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0 };
+    updateScore();
+    p1.x = 370; p2.x = 370;
+    ballObj.x = 395; ballObj.y = 200;
+  }
+
+  function updateScore() {
+    document.getElementById('scoreboard').textContent = 
+      `Game: ${score.p1Games} - ${score.p2Games} | Set: ${score.p1Sets} - ${score.p2Sets}`;
+  }
+
+  function loop() {
+    if (!gameActive || paused) return;
+    movePlayer();
+    moveAI();
+    moveBall();
+    requestAnimationFrame(loop);
+  }
+
+  function movePlayer() {
+    if (keys['ArrowLeft'] && p1.x > 0) p1.x -= p1.speed;
+    if (keys['ArrowRight'] && p1.x < 740) p1.x += p1.speed;
+    if (keys[' '] && Math.abs(ballObj.y - p1.y) < 20 && 
+        Math.abs(ballObj.x - p1.x) < 50) {
+      ballObj.dy = -Math.abs(ballObj.dy);
+      hitSound.currentTime = 0;
+      hitSound.play();
+    }
+    player1.style.left = p1.x + 'px';
+  }
+
+  function moveAI() {
+    if (ballObj.y < 200) {
+      if (ballObj.x < p2.x) p2.x -= p2.speed;
+      else if (ballObj.x > p2.x) p2.x += p2.speed;
+    }
+    if (Math.abs(ballObj.y - p2.y) < 15 && Math.abs(ballObj.x - p2.x) < 50 && ballObj.dy < 0) {
+      ballObj.dy = Math.abs(ballObj.dy);
+      hitSound.currentTime = 0;
+      hitSound.play();
+    }
+    player2.style.left = p2.x + 'px';
+  }
+
+  function moveBall() {
+    ballObj.x += ballObj.dx;
+    ballObj.y += ballObj.dy;
+
+    if (ballObj.x <= 0 || ballObj.x >= 786) ballObj.dx = -ballObj.dx;
+    if (ballObj.y <= 0) {
+      score.p1Games++;
+      checkGameWin();
+    } else if (ballObj.y >= 386) {
+      score.p2Games++;
+      checkGameWin();
+    }
+
+    ball.style.left = ballObj.x + 'px';
+    ball.style.top = ballObj.y + 'px';
+  }
+
+  function checkGameWin() {
+    if (score.p1Games >= 6 && score.p1Games - score.p2Games >= 2) {
+      score.p1Sets++; score.p1Games = 0; score.p2Games = 0;
+    } else if (score.p2Games >= 6 && score.p2Games - score.p1Games >= 2) {
+      score.p2Sets++; score.p1Games = 0; score.p2Games = 0;
+    }
+
+    if (score.p1Sets === 2) endMatch("Player 1");
+    else if (score.p2Sets === 2) endMatch("Player 2");
+
+    updateScore();
+    resetBall();
+  }
+
+  function resetBall() {
+    ballObj.x = 395; ballObj.y = 200;
+    ballObj.dy = (Math.random() > 0.5 ? 4 : -4);
+    ballObj.dx = (Math.random() > 0.5 ? 4 : -4);
+  }
+
+  function endMatch(winner) {
+    gameActive = false;
+    alert(`🏆 ${winner} vince la partita!`);
+    updateBracket(winner);
+  }
+
+  function pauseGame() {
+    paused = true;
+    document.getElementById('pauseMenu').classList.add('active');
+  }
+
+  function resumeGame() {
+    paused = false;
+    document.getElementById('pauseMenu').classList.remove('active');
+    loop();
+  }
+
+  function simulateMatch() {
+    let winner = Math.random() > 0.5 ? "Player 1" : "Player 2";
+    alert(`Simulazione completata! Vince ${winner}`);
+    updateBracket(winner);
+  }
+
+  function motivate() {
+    alert("🚻 Pausa bagno / fisioterapista: energia ripristinata!");
+  }
+
+  function retire() {
+    alert("🏳️ Ritirata! Vittoria assegnata all'avversario.");
+    updateBracket("Player 2");
+  }
+
+  function showBracket() {
+    document.getElementById('bracketView').classList.add('active');
+    const b = document.getElementById('bracketContent');
+    b.innerHTML = `
+      <div class='round'>
+        <div class='match'><p>Alcaraz 🇪🇸 vs Musetti 🇮🇹</p><p>${bracketWins['Alcaraz']||''}</p></div>
+        <div class='match'><p>Sinner 🇮🇹 vs Auger-Aliassime 🇨🇦</p><p>${bracketWins['Sinner']||''}</p></div>
+      </div>
+      <div class='round'>
+        <div class='match'><p>Zverev 🇩🇪 vs Fritz 🇺🇸</p><p>${bracketWins['Zverev']||''}</p></div>
+        <div class='match'><p>Shelton 🇺🇸 vs de Minaur 🇦🇺</p><p>${bracketWins['Shelton']||''}</p></div>
+      </div>
+    `;
+  }
+
+  function closeBracket() {
+    document.getElementById('bracketView').classList.remove('active');
+  }
+
+  function updateBracket(winner) {
+    bracketWins[winner] = "✅ Avanzato";
+    showBracket();
+  }
+</script>
+
+</body>
+</html>
+
+
